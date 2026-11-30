@@ -1,6 +1,6 @@
 import { File as NodeFile } from 'node:buffer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { prepareTripPhoto } from './tripPhoto'
+import { getTripPhotoCrop, panTripPhoto, prepareTripPhoto } from './tripPhoto'
 
 const MB = 1024 * 1024
 
@@ -114,5 +114,58 @@ describe('prepareTripPhoto', () => {
     await expect(result).rejects.toThrow('Could not reduce the photo to 2 MB')
     expect(encode).toHaveBeenCalledTimes(3)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:photo')
+  })
+
+  it('crops even small files to the selected source rectangle before encoding', async () => {
+    const result = await prepareTripPhoto(photo(MB), { zoom: 2, x: 1, y: 0 })
+    expect(context.drawImage).toHaveBeenCalledWith(image, 3000, 0, 3000, 937.5, 0, 0, 2560, 800)
+    expect(result.type).toBe('image/jpeg')
+    expect(result.size).toBeLessThanOrEqual(2 * MB)
+  })
+
+  it('preserves the exact 16:5 crop ratio when output dimensions must shrink repeatedly', async () => {
+    const oversized = new Blob([new Uint8Array(2 * MB + 1)])
+    for (let i = 0; i < 12; i++) {
+      encode.mockImplementationOnce(callback => {
+        expect(canvas.width / canvas.height).toBe(16 / 5)
+        callback(oversized)
+      })
+    }
+    await prepareTripPhoto(photo(MB), { zoom: 1, x: 0.5, y: 0.5 })
+    expect(canvas.width / canvas.height).toBe(16 / 5)
+    expect(encode).toHaveBeenCalledTimes(13)
+  })
+})
+
+describe('trip photo framing', () => {
+  it('centers a portrait photo in a wide frame', () => {
+    expect(getTripPhotoCrop(1000, 2000, { zoom: 1, x: 0.5, y: 0.5 })).toEqual({
+      x: 0, y: 843.75, width: 1000, height: 312.5
+    })
+  })
+
+  it('zooms and pans a panorama without exposing empty edges', () => {
+    expect(getTripPhotoCrop(8000, 1000, { zoom: 2, x: 1, y: 1 })).toEqual({
+      x: 6400, y: 500, width: 1600, height: 500
+    })
+  })
+
+  it('moves with a drag and clamps at image boundaries', () => {
+    expect(panTripPhoto(3200, 1000, { zoom: 2, x: 0.5, y: 0.5 }, 0.1, -0.2)).toEqual({
+      zoom: 2, x: 0.4, y: 0.7
+    })
+    expect(panTripPhoto(3200, 1000, { zoom: 2, x: 0.5, y: 0.5 }, 10, -10)).toEqual({
+      zoom: 2, x: 0, y: 1
+    })
+  })
+
+  it('does not move along an axis already fully visible', () => {
+    expect(panTripPhoto(1000, 2000, { zoom: 1, x: 0.5, y: 0.5 }, 1, 0).x).toBe(0.5)
+  })
+
+  it('rejects invalid framing rather than producing an empty or out-of-bounds crop', () => {
+    expect(() => getTripPhotoCrop(0, 2000, { zoom: 1, x: 0.5, y: 0.5 })).toThrow('Invalid photo crop')
+    expect(() => getTripPhotoCrop(1000, 2000, { zoom: 0.5, x: 0.5, y: 0.5 })).toThrow('Invalid photo crop')
+    expect(() => getTripPhotoCrop(1000, 2000, { zoom: 1, x: -1, y: 0.5 })).toThrow('Invalid photo crop')
   })
 })
