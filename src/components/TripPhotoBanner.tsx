@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Camera, Trash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
+import { MAX_PHOTO_INPUT_BYTES } from '@/lib/tripPhoto'
 
 export interface TripPhotoBannerProps {
   tripSlug: string
@@ -13,7 +14,6 @@ export interface TripPhotoBannerProps {
 }
 
 const ACCEPTED = 'image/jpeg,image/png,image/webp,image/gif'
-const MAX_BYTES = 5 * 1024 * 1024
 
 export function TripPhotoBanner({
   tripSlug,
@@ -43,8 +43,8 @@ export function TripPhotoBanner({
       toast.error('Please choose a JPEG, PNG, WebP, or GIF image.')
       return
     }
-    if (file.size > MAX_BYTES) {
-      toast.error('Image is too large (max 5 MB).')
+    if (file.size > MAX_PHOTO_INPUT_BYTES) {
+      toast.error('Image is too large (max 25 MB).')
       return
     }
     setBusy(true)

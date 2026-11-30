@@ -5,7 +5,7 @@ import { checkTripEditAccess } from '../shared/tripPermissions'
 import { getClientPrincipal, getAuthenticatedUser, isAuthenticated } from '../shared/auth'
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
-const MAX_BYTES = 5 * 1024 * 1024 // 5 MB
+const MAX_BYTES = 2 * 1024 * 1024 // 2 MB after client-side compression
 
 async function loadMeta(client: ReturnType<typeof getTableClient>, tripId: string) {
   try {
@@ -90,7 +90,7 @@ app.http('tripPhoto', {
           return { status: 400, jsonBody: { error: 'invalid base64 data' } }
         }
         if (buffer.length === 0) return { status: 400, jsonBody: { error: 'empty image' } }
-        if (buffer.length > MAX_BYTES) return { status: 413, jsonBody: { error: 'image too large (max 5 MB)' } }
+        if (buffer.length > MAX_BYTES) return { status: 413, jsonBody: { error: 'image too large (max 2 MB)' } }
 
         await blob.uploadData(buffer, { blobHTTPHeaders: { blobContentType: contentType } })
 

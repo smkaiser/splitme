@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import type { Participant, Expense, Contributor } from '@/types'
 import { getErrorMessage } from '@/lib/errors'
+import { prepareTripPhoto } from '@/lib/tripPhoto'
 
 // Minimal remote synchronization hook (skeleton)
 // Responsibilities:
@@ -253,6 +254,7 @@ export function useTripRemote({ tripSlug, baseUrl = '/api' }: UseTripRemoteOptio
   }
 
   async function setPhoto(file: File) {
+    const photo = await prepareTripPhoto(file)
     const dataBase64 = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader()
       reader.onload = () => {
@@ -261,12 +263,12 @@ export function useTripRemote({ tripSlug, baseUrl = '/api' }: UseTripRemoteOptio
         resolve(idx >= 0 ? result.slice(idx + 1) : result)
       }
       reader.onerror = () => reject(reader.error || new Error('Failed to read file'))
-      reader.readAsDataURL(file)
+      reader.readAsDataURL(photo)
     })
     const res = await fetch(`${baseUrl}/trips/${encodeURIComponent(tripSlug)}/photo`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contentType: file.type, dataBase64 }),
+      body: JSON.stringify({ contentType: photo.type, dataBase64 }),
       credentials: 'include'
     })
     if (!res.ok) throw new Error(await getErrorMessage(res))
