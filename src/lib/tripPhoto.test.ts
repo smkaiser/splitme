@@ -1,3 +1,4 @@
+import { File as NodeFile } from 'node:buffer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prepareTripPhoto } from './tripPhoto'
 
@@ -14,6 +15,7 @@ describe('prepareTripPhoto', () => {
   let image: { naturalWidth: number; naturalHeight: number; onload: () => void; onerror: () => void; src: string }
 
   beforeEach(() => {
+    vi.stubGlobal('File', NodeFile)
     context = { fillStyle: '', fillRect: vi.fn(), drawImage: vi.fn() }
     encode = vi.fn<HTMLCanvasElement['toBlob']>((callback) => {
       callback(new Blob([new Uint8Array(MB)], { type: 'image/jpeg' }))
